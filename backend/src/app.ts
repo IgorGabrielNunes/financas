@@ -12,6 +12,7 @@ import { parse } from './core/validacao.js';
 import { MODULOS } from './modulos/index.js';
 import { comprovantesRoutes } from './modulos/financas/rotas/comprovantes.js';
 import { avisosPublico } from './modulos/avisos/rotas.js';
+import { pluggyPublico } from './modulos/financas/pluggy/rotas.js';
 
 // O navegador manda só protocolo + domínio no Origin. Normalizamos o que vier na variável
 // ("https://x.app/", "https://x.app/login", com espaços) para não quebrar o login por um detalhe de digitação.
@@ -74,6 +75,8 @@ export async function buildApp() {
   await app.register(comprovantesRoutes);
   // webhook do Telegram e gatilho externo dos avisos: autenticação própria (segredo no cabeçalho)
   await app.register(avisosPublico);
+  // carga diária do Meu Pluggy (GitHub Actions): Bearer PLUGGY_CRON_TOKEN
+  await app.register(pluggyPublico);
 
   await app.register(async (priv) => {
     priv.addHook('onRequest', autenticar);

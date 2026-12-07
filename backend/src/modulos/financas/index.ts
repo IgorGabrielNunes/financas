@@ -6,6 +6,8 @@ import { trabalhoRoutes } from './rotas/trabalho.js';
 import { importacaoRoutes } from './rotas/importacao.js';
 import { investimentosRoutes } from './rotas/investimentos.js';
 import { metasRoutes } from './rotas/metas.js';
+import { extratoRoutes } from './rotas/extrato.js';
+import { pluggyRoutes } from './pluggy/rotas.js';
 
 /** Finanças: dados da CASA (todos os membros veem e editam). */
 export async function financas(app: FastifyInstance) {
@@ -16,4 +18,6 @@ export async function financas(app: FastifyInstance) {
   await app.register(importacaoRoutes);
   await app.register(investimentosRoutes);
   await app.register(metasRoutes);
+  await app.register(extratoRoutes);
+  await app.register(pluggyRoutes);
 }

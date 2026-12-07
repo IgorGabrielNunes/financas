@@ -25,6 +25,7 @@ export const I = {
   mais: 'M5 12h.01M12 12h.01M19 12h.01',
   metas: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01',
   investimentos: 'M4 18l5.5-5.5 4 4L20 9.5M15 9.5h5v5',
+  banco: 'M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
 };
 
 const F = (n: string) => () => import(`./financas/telas/${n}.vue`);
@@ -35,7 +36,7 @@ export const MODULOS: Modulo[] = [
     itens: [
       { to: '/financas/painel', r: 'Visão geral', icone: I.inicio },
       { to: '/financas/mes', r: 'Visão do mês', icone: I.mes },
-      { to: '/financas/lancamentos', r: 'Lançamentos', icone: I.lanc },
+      { to: '/financas/extrato', r: 'Extrato', icone: I.lanc },
       { to: '/financas/cartoes', r: 'Cartões', icone: I.cartoes },
       { to: '/financas/carteira', r: 'Carteira', icone: I.carteira },
       { to: '/financas/metas', r: 'Metas', icone: I.metas },
@@ -44,12 +45,15 @@ export const MODULOS: Modulo[] = [
       { to: '/financas/pessoas', r: 'Pessoas e salários', icone: I.pessoas },
       { to: '/financas/dividas', r: 'Dívidas', icone: I.dividas },
       { to: '/financas/importar', r: 'Importar fatura', icone: I.lanc },
+      { to: '/financas/bancos', r: 'Bancos conectados', icone: I.banco },
     ],
     rotas: [
       { path: '/financas', redirect: '/financas/painel' },
       { path: '/financas/painel', component: F('Painel') },
       { path: '/financas/mes/:ano?/:mes?', component: F('Mes') },
-      { path: '/financas/lancamentos', component: F('Lancamentos') },
+      { path: '/financas/extrato', component: F('Extrato') },
+      { path: '/financas/lancamentos', redirect: '/financas/extrato' },
+      { path: '/financas/bancos', component: F('Bancos') },
       { path: '/financas/cartoes', component: F('Cartoes') },
       { path: '/financas/cartoes/:id', component: F('CartaoDetalhe') },
       { path: '/financas/faturas/:id', component: F('FaturaDetalhe') },

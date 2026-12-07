@@ -203,6 +203,38 @@ Finanças → **Importar fatura** (ou o botão na tela do cartão/fatura). Escol
 - **Desfazer:** cada importação é um lote e o histórico mostra o botão *Desfazer*. Ele fica bloqueado se alguma fatura do lote já tiver pagamento registrado.
 - PDF não é suportado. O texto de fatura em PDF varia demais entre bancos para ser confiável.
 
+## Bancos conectados (Meu Pluggy / Open Finance) e extrato geral
+
+O **Extrato** (Finanças → Extrato) junta numa linha do tempo tudo que mexe com dinheiro em todas as contas e cartões da casa: lançamentos, pagamentos de fatura, aportes/resgates e movimentos de metas. Cada linha mostra a origem: *Manual* (registrado no Vida), *Banco* (veio da carga) ou *Conciliado* (registrado à mão e confirmado pelo banco). Filtrando uma conta só, aparece o saldo após cada linha, ancorado no saldo atual.
+
+Você continua lançando à mão; uma vez por dia o Vida busca as transações no Meu Pluggy e concilia.
+
+### Configurar (uma vez)
+1. Crie uma conta em [dashboard.pluggy.ai](https://dashboard.pluggy.ai) e uma *Application*; copie o **Client ID** e o **Client Secret**.
+2. No app/site **Meu Pluggy** (meu.pluggy.ai) conecte seus bancos e cartões com o login do Open Finance. Copie o **Item ID** de cada conexão.
+3. No Render (API → Environment): `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_CRON_TOKEN` (24+ caracteres; o render.yaml gera um).
+4. No Vida, **Bancos conectados** (admin da casa): cole o Item ID, depois ligue cada conta do banco a uma conta/cartão do Vida (ou crie um novo) e escolha a data a partir da qual importar.
+5. Carga diária: no GitHub, Settings → Secrets → Actions, crie `API_URL` (ex.: https://sua-api.onrender.com) e `PLUGGY_CRON_TOKEN` (o mesmo do Render). O workflow `pluggy-diario.yml` chama `POST /interno/pluggy/sincronizar` todo dia às 7h. Além disso, abrir o painel dispara uma carga se a última tiver mais de 12 h, e qualquer membro pode clicar em *Atualizar do banco*.
+
+### Como cada transação do banco é tratada
+| Transação do banco | O que o Vida faz |
+|---|---|
+| Já vista antes (mesmo id) | nada — a carga é idempotente |
+| Pendente em conta corrente, valor zero | ignorada |
+| Pagamento de fatura (conta) | soma no pago da fatura aberta do cartão |
+| Aporte/resgate ou meta com mesmo valor (±4 dias) | concilia com o movimento |
+| Lançamento manual com mesmo valor (±4 dias) | concilia (vira *Conciliado*) |
+| Fixo previsto parecido (±10%, ±5 dias, único) | marca como realizado com data e valor do banco |
+| Compra no cartão já importada de fatura/registrada | concilia pela data/valor/parcelas |
+| Compra parcelada nova | cria a compra com as parcelas já pagas antes |
+| Estorno/cashback/pagamento no cartão | ignorado (o pagamento entra pela conta) |
+| Qualquer outra | novo lançamento *Banco*, categoria pelo histórico |
+
+- **Saldo**: conta ligada usa o saldo informado pelo banco + o que você lançou à mão depois da leitura. A Carteira mostra "pelos registros" quando o cálculo do Vida diverge.
+- **Revisar**: lançamento manual antigo que o banco não mostrou fica marcado no extrato (provável duplicidade ou conta errada).
+- Limites do Meu Pluggy: uso pessoal, até 5 conexões, consentimento de 12 meses (renove no app quando vencer). As conexões se atualizam sozinhas a cada 24 h.
+- Sem as variáveis `PLUGGY_*` a integração fica desligada e tudo funciona como antes.
+
 ## Metas e investimentos
 
 **Metas** (Finanças → Metas): viagem, cofrinho, reserva, compra… com o nome, ícone e cor que quiser, valor alvo e data opcional.

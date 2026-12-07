@@ -54,6 +54,9 @@ export type Conta = {
   pessoa_id: string | null; pessoa_nome?: string | null; cartao_debito: boolean;
   /** investimentos que estão nesta conta (não somam no saldo) e o que saiu dela para metas */
   investido_centavos?: number; qtd_investimentos?: number; guardado_metas_centavos?: number; conta_no_disponivel?: boolean;
+  /** conectada ao Meu Pluggy: saldo_centavos vem do banco; saldo_calculado_centavos é a conta pelos registros do Vida */
+  sincronizada?: boolean; saldo_banco_centavos?: number | null; saldo_banco_em?: string | null; saldo_calculado_centavos?: number;
+  conta_banco_nome?: string | null;
 };
 export type Categoria = { id: string; nome: string; tipo: 'receita' | 'despesa'; cor: string };
 export type Fatura = {
@@ -76,6 +79,7 @@ export type Lancamento = {
   conta_id: string | null; cartao_id: string | null; categoria_id: string | null; parcelas_total: number;
   parcelas_pagas_antes: number; status: 'previsto' | 'realizado'; recorrencia_id: string | null; observacao: string | null;
   categoria_nome?: string; categoria_cor?: string; conta_nome?: string; cartao_nome?: string; qtd_comprovantes: number;
+  origem?: 'manual' | 'pluggy';
 };
 export type Recorrencia = {
   id: string; descricao: string; tipo: 'receita' | 'despesa'; valor_previsto_centavos: number; dia_mes: number; meio: Meio;
@@ -157,4 +161,44 @@ export type Rescisao = {
   proventos: number; descontos: number; liquidoRescisao: number;
   fgts: { saldoAntes: number; depositoRescisorio: number; multa40: number; sacavel: number; bloqueadoPorSaqueAniversario: boolean };
   totalDisponivel: number; seguroDesemprego: boolean; observacoes: string[];
+};
+
+// ------------------------------------------------------------- extrato geral + Meu Pluggy
+export type Fonte = 'manual' | 'banco' | 'conciliado';
+export type ExtratoItem = {
+  kind: 'lancamento' | 'pagamento_fatura' | 'investimento' | 'meta'; ref_id: string | null; id: string; data: string; descricao: string; tipo: 'receita' | 'despesa';
+  meio: Meio | null; status: 'previsto' | 'realizado'; valor_centavos: number; valor_assinado_centavos: number;
+  conta_id: string | null; conta_nome: string | null; cartao_id: string | null; cartao_nome: string | null;
+  categoria_id: string | null; categoria_nome: string | null; categoria_cor: string | null;
+  parcelas_total: number; parcelas_pagas_antes: number; recorrencia_id: string | null; observacao: string | null;
+  fonte: Fonte; sem_par_no_banco: boolean; qtd_comprovantes: number; saldo_apos_centavos?: number | null;
+};
+export type Extrato = {
+  de: string; ate: string | null;
+  conta: { id: string; nome: string; saldo_centavos: number; sincronizada: boolean; saldo_banco_centavos: number | null; saldo_banco_em: string | null } | null;
+  totais: {
+    entradas_centavos: number; saidas_centavos: number; entradas_previstas_centavos: number; saidas_previstas_centavos: number;
+    compras_credito_centavos: number; guardado_centavos: number; sem_par_no_banco: number;
+  };
+  itens: ExtratoItem[]; truncado: boolean;
+};
+export type PluggyConta = {
+  id: string; account_id: string; tipo: 'BANK' | 'CREDIT'; subtipo: string | null; nome: string; numero: string | null;
+  saldo_centavos: number | null; limite_centavos: number | null; limite_livre_centavos: number | null; saldo_em: string | null;
+  conta_id: string | null; cartao_id: string | null; conta_nome: string | null; cartao_nome: string | null;
+  importar_desde: string; ultima_transacao: string | null; qtd_transacoes: number;
+};
+export type PluggyItem = {
+  id: string; item_id: string; nome: string | null; status: string | null; consentimento_ate: string | null;
+  ultimo_sync_em: string | null; ultimo_erro: string | null; contas: PluggyConta[];
+};
+export type PluggyStatus = { configurado: boolean; itens: PluggyItem[] };
+export type ResumoSync = {
+  itens: number; contas: number; novas: number; importadas: number; conciliadas: number; pagamentos_fatura: number;
+  ignoradas: number; erros: string[]; em_andamento?: boolean;
+};
+export type PluggyTransacao = {
+  id: string; transaction_id: string; data: string; descricao: string; valor_centavos: number; status_banco: string | null;
+  resultado: 'importada' | 'conciliada' | 'pagamento_fatura' | 'ignorada'; motivo: string | null;
+  lancamento_id: string | null; fatura_id: string | null; conta_banco: string;
 };

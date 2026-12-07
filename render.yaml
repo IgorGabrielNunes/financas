@@ -31,3 +31,9 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
+      - key: PLUGGY_CLIENT_ID
+        sync: false                  # Meu Pluggy (opcional): dashboard.pluggy.ai → Applications
+      - key: PLUGGY_CLIENT_SECRET
+        sync: false
+      - key: PLUGGY_CRON_TOKEN
+        generateValue: true          # o mesmo valor vai no segredo PLUGGY_CRON_TOKEN do GitHub

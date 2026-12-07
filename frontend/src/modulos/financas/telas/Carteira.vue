@@ -43,13 +43,18 @@ const investido = computed(() => ativas.value.reduce((s, c) => s + (c.investido_
         <div>
           <div class="titulo">{{ c.nome }}</div>
           <div class="meta">
-            {{ TIPOS[c.tipo] }}{{ c.ativa ? '' : ', inativa' }}<template v-if="c.conta_no_disponivel === false">, fora do disponível</template>
+            {{ TIPOS[c.tipo] }}{{ c.ativa ? '' : ', inativa' }}<template v-if="c.conta_no_disponivel === false">, fora do disponível</template><template v-if="c.sincronizada">, saldo do banco</template>
+            · <RouterLink :to="`/financas/extrato?conta=${c.id}`" @click.stop>extrato</RouterLink>
           </div>
         </div>
         <div class="valor">
           <span :class="{ sai: c.saldo_centavos < 0 }">{{ dinheiro(c.saldo_centavos) }}</span>
           <div v-if="c.investido_centavos" class="meta">+ {{ dinheiro(c.investido_centavos) }} investido</div>
           <div v-if="c.guardado_metas_centavos" class="meta">{{ dinheiro(c.guardado_metas_centavos) }} separado em metas</div>
+          <div v-if="c.sincronizada && c.saldo_calculado_centavos !== undefined && c.saldo_calculado_centavos !== c.saldo_centavos" class="meta"
+               title="O que os registros do Vida dão. A diferença para o banco indica algo faltando ou duplicado.">
+            pelos registros: {{ dinheiro(c.saldo_calculado_centavos) }}
+          </div>
         </div>
       </li>
     </ul>
@@ -58,6 +63,7 @@ const investido = computed(() => ativas.value.reduce((s, c) => s + (c.investido_
       Saldo = saldo inicial + entradas confirmadas − saídas confirmadas (débito, pix, boleto, dinheiro) − faturas pagas pela conta
       − o que foi aplicado em investimentos ou guardado em metas a partir dela (+ resgates). O valor investido aparece embaixo e não soma no saldo.
       Contas do tipo investimento/reserva ficam fora do disponível. Se o saldo não bater com o banco, falta lançar alguma coisa.
+      Contas conectadas em <RouterLink to="/financas/bancos">Bancos conectados</RouterLink> usam o saldo informado pelo banco.
     </p>
 
     <ContaForm v-if="form.aberto" :conta="form.conta" @fechar="form.aberto = false" />

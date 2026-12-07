@@ -13,8 +13,17 @@ import { carregarInvestimentos, listarMetas, totaisInvestimentos } from './inves
 // O dinheiro aplicado/guardado NÃO é saldo da conta (não entra no disponível) e também não é despesa:
 // aparece à parte em `investido_centavos` (investimentos que estão nesta conta) e `guardado_metas_centavos`.
 // ---------------------------------------------------------------------------
+//
+// Conta conectada ao Meu Pluggy: o saldo do BANCO é a verdade. Em cima dele:
+//   + o que foi registrado no Vida DEPOIS da leitura do saldo e o banco ainda não mostrou
+//     (lançamentos manuais, pagamentos de fatura, aportes/resgates sem transação do banco ligada);
+//   − guardado em metas sem transação do banco ligada (separação virtual: o dinheiro segue no banco).
+// saldo_calculado_centavos (a fórmula acima) continua exposto: a diferença aponta algo faltando/duplicado.
+// ---------------------------------------------------------------------------
+const NAO_VISTO = (col: string, ref: string) => `not exists (select 1 from pluggy_transacoes pt where pt.${col} = ${ref})`;
+
 export async function contasComSaldo(c: PoolClient, userId: string) {
-  const { rows } = await c.query(
+  const { rows: brutas } = await c.query(
     `select ct.*,
        ct.saldo_inicial_centavos
        + coalesce((select sum(case when l.tipo = 'receita' then l.valor_centavos else -l.valor_centavos end)
@@ -24,12 +33,35 @@ export async function contasComSaldo(c: PoolClient, userId: string) {
        - coalesce((select sum(case when m.tipo = 'aporte' then m.valor_centavos else -m.valor_centavos end)
                      from investimentos_movimentos m where m.conta_id = ct.id), 0)
        - coalesce((select sum(mm.valor_centavos) from metas_movimentos mm where mm.conta_id = ct.id), 0)
-       as saldo_centavos,
+       as saldo_calculado_centavos,
        coalesce((select sum(mm.valor_centavos) from metas_movimentos mm where mm.conta_id = ct.id), 0)::bigint as guardado_metas_centavos,
-       (select nome from pessoas p where p.id = ct.pessoa_id) as pessoa_nome
-     from contas ct where ct.casa_id = $1 order by ct.ativa desc, ct.nome`,
+       (select nome from pessoas p where p.id = ct.pessoa_id) as pessoa_nome,
+       (pc.id is not null) as sincronizada, pc.saldo_centavos as saldo_banco_centavos, pc.saldo_em as saldo_banco_em,
+       pc.nome as conta_banco_nome,
+       case when pc.saldo_centavos is null then null else
+         coalesce((select sum(case when l.tipo = 'receita' then l.valor_centavos else -l.valor_centavos end)
+                     from lancamentos l
+                    where l.conta_id = ct.id and l.status = 'realizado' and l.meio <> 'credito' and l.origem = 'manual'
+                      and l.data >= (pc.saldo_em at time zone 'America/Sao_Paulo')::date and ${NAO_VISTO('lancamento_id', 'l.id')}), 0)
+         - coalesce((select sum(f.valor_pago_centavos) from faturas f
+                      where f.conta_pagamento_id = ct.id and f.pago_em >= (pc.saldo_em at time zone 'America/Sao_Paulo')::date
+                        and ${NAO_VISTO('fatura_id', 'f.id')}), 0)
+         - coalesce((select sum(case when m.tipo = 'aporte' then m.valor_centavos else -m.valor_centavos end)
+                       from investimentos_movimentos m
+                      where m.conta_id = ct.id and m.data >= (pc.saldo_em at time zone 'America/Sao_Paulo')::date
+                        and ${NAO_VISTO('investimento_movimento_id', 'm.id')}), 0)
+         - coalesce((select sum(mm.valor_centavos) from metas_movimentos mm
+                      where mm.conta_id = ct.id and ${NAO_VISTO('meta_movimento_id', 'mm.id')}), 0)
+       end as ajuste_banco_centavos
+     from contas ct
+     left join pluggy_contas pc on pc.conta_id = ct.id
+     where ct.casa_id = $1 order by ct.ativa desc, ct.nome`,
     [userId],
   );
+  const rows = brutas.map((ct) => ({
+    ...ct,
+    saldo_centavos: ct.saldo_banco_centavos == null ? ct.saldo_calculado_centavos : ct.saldo_banco_centavos + ct.ajuste_banco_centavos,
+  }));
   const invs = await carregarInvestimentos(c, userId);
   return rows.map((ct) => {
     const daqui = invs.filter((i) => i.ativo && i.conta_id === ct.id);
@@ -79,7 +111,10 @@ export async function listarFaturas(c: PoolClient, userId: string, filtro = '', 
 export async function cartoesResumo(c: PoolClient, userId: string) {
   const hoje = hojeSP();
   const cartoes = (await c.query(
-    `select ca.*, p.nome as pessoa_nome from cartoes ca left join pessoas p on p.id = ca.pessoa_id
+    `select ca.*, p.nome as pessoa_nome, (pc.id is not null) as sincronizado,
+            pc.saldo_centavos as banco_fatura_aberta_centavos, pc.limite_livre_centavos as banco_limite_livre_centavos, pc.saldo_em as banco_em
+       from cartoes ca left join pessoas p on p.id = ca.pessoa_id
+       left join pluggy_contas pc on pc.cartao_id = ca.id
       where ca.casa_id = $1 order by ca.ativo desc, ca.nome`, [userId])).rows;
   const faturas = await listarFaturas(c, userId);
   return cartoes.map((ca) => {

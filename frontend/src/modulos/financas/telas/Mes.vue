@@ -46,7 +46,7 @@ const confirmar = (l: Lancamento) => abrirLancamento(l.id, { status: 'realizado'
       </div>
       <div class="acoes">
         <RouterLink class="btn" to="/financas/fixos">Fixos do mês</RouterLink>
-        <RouterLink class="btn" to="/financas/lancamentos">Todos os lançamentos</RouterLink>
+        <RouterLink class="btn" to="/financas/extrato">Extrato</RouterLink>
       </div>
     </header>
 
