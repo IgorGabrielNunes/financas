@@ -7,6 +7,8 @@ import { atualizarLancamento, criarLancamento, excluirLancamento } from '../serv
 import { descartarPrevistasFuturas } from '../servicos/recorrencias.js';
 import { dashboard, listarFaturas, visaoMes } from '../servicos/consultas.js';
 import { competencia, mesDe } from '../../../core/datas.js';
+import { pluggyDisponivel } from '../pluggy/client.js';
+import { sincronizarSeAtrasado } from '../pluggy/sync.js';
 import { data, id, lancamentoBody, lancamentoPatch, meio, pagamentoBody, parse, recorrenciaBody } from './schemas.js';
 
 const SELECT_LANC = `
@@ -19,7 +21,11 @@ const SELECT_LANC = `
 
 export async function movimentoRoutes(app: FastifyInstance) {
   // ------------------------------ dashboard / mês ------------------------------
-  app.get('/dashboard', async (req) => tx((c) => dashboard(c, cid(req))));
+  app.get('/dashboard', async (req) => {
+    // carga diária "preguiçosa": se o cron não rodou, abrir o painel dispara em segundo plano
+    if (pluggyDisponivel()) await sincronizarSeAtrasado(cid(req), req.log).catch(() => {});
+    return tx((c) => dashboard(c, cid(req)));
+  });
 
   app.get('/mes/:ano/:mes', async (req) => {
     const p = parse(z.object({ ano: z.coerce.number().int().min(2000).max(2100), mes: z.coerce.number().int().min(1).max(12) }), req.params);

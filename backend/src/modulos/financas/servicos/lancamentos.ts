@@ -52,7 +52,7 @@ export async function faturaDoCiclo(c: PoolClient, userId: string, cartaoId: str
   return r.rows[0];
 }
 
-async function gerarParcelas(c: PoolClient, userId: string, lancamentoId: string, cartao: Cartao, data: string, total: number, n: number, pagasAntes = 0) {
+async function gerarParcelas(c: PoolClient, userId: string, lancamentoId: string, cartao: Cartao, data: string, total: number, n: number, pagasAntes = 0, permitirFaturaPaga = false) {
   const plano = planejarCompra(
     { diaFechamento: cartao.dia_fechamento, diaVencimento: cartao.dia_vencimento },
     data,
@@ -62,7 +62,7 @@ async function gerarParcelas(c: PoolClient, userId: string, lancamentoId: string
   for (const p of plano) {
     if (p.numero <= pagasAntes) continue; // quitada antes de usar o app: não entra em fatura nem consome limite
     const fatura = await faturaDoCiclo(c, userId, cartao.id, p.ciclo);
-    if (fatura.valor_pago_centavos > 0) {
+    if (fatura.valor_pago_centavos > 0 && !permitirFaturaPaga) {
       throw conflict(`A fatura com vencimento em ${p.ciclo.dataVencimento} já tem pagamento registrado. Ajuste o pagamento antes de lançar nela.`);
     }
     await c.query(
@@ -95,7 +95,10 @@ function validar(i: LancamentoInput) {
   if ((i.parcelas_pagas_antes ?? 0) >= (i.parcelas_total ?? 1)) throw badRequest('Parcelas já pagas deve ser menor que o total de parcelas');
 }
 
-export async function criarLancamento(c: PoolClient, userId: string, i: LancamentoInput): Promise<string> {
+/** opts.origem = 'pluggy' marca o que veio do banco; o banco é a verdade, então pode cair em fatura já paga. */
+export async function criarLancamento(
+  c: PoolClient, userId: string, i: LancamentoInput, opts: { origem?: 'manual' | 'pluggy' } = {},
+): Promise<string> {
   validar(i);
   await garantirDono(c, 'contas', i.conta_id, userId);
   await garantirDono(c, 'categorias', i.categoria_id, userId);
@@ -103,17 +106,20 @@ export async function criarLancamento(c: PoolClient, userId: string, i: Lancamen
 
   const r = await c.query<{ id: string }>(
     `insert into lancamentos (casa_id, tipo, descricao, valor_centavos, data, meio, conta_id, cartao_id,
-        categoria_id, parcelas_total, status, observacao, recorrencia_id, competencia, parcelas_pagas_antes)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`,
+        categoria_id, parcelas_total, status, observacao, recorrencia_id, competencia, parcelas_pagas_antes, origem)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id`,
     [
       userId, i.tipo, i.descricao, i.valor_centavos, i.data, i.meio,
       i.meio === 'credito' ? null : i.conta_id ?? null, i.cartao_id ?? null, i.categoria_id ?? null,
       i.parcelas_total ?? 1, i.status ?? 'realizado', i.observacao ?? null,
       i.recorrencia_id ?? null, i.competencia ?? null, i.meio === 'credito' ? i.parcelas_pagas_antes ?? 0 : 0,
+      opts.origem ?? 'manual',
     ],
   );
   const id = r.rows[0].id;
-  if (cartao) await gerarParcelas(c, userId, id, cartao, i.data, i.valor_centavos, i.parcelas_total ?? 1, i.parcelas_pagas_antes ?? 0);
+  if (cartao) {
+    await gerarParcelas(c, userId, id, cartao, i.data, i.valor_centavos, i.parcelas_total ?? 1, i.parcelas_pagas_antes ?? 0, opts.origem === 'pluggy');
+  }
   return id;
 }
 

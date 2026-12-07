@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+// "VAR=" no .env chega como string vazia: trata como ausente.
+const opcional = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === '' ? undefined : v), s.optional());
+
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   // true = TLS com verificação de certificado (Neon, Supabase: CA pública); no-verify = TLS sem verificar (último recurso)
@@ -26,6 +29,12 @@ const schema = z.object({
   EMAIL_REMETENTE: z.string().email().optional(),
   EMAIL_REMETENTE_NOME: z.string().default('Vida'),
   APP_URL: z.string().url().optional(),             // link "Abrir o Vida" nos e-mails (ex.: https://vida.vercel.app)
+  // Meu Pluggy / Open Finance (opcional). Sem as duas chaves a integração fica desligada e finanças segue 100% manual.
+  PLUGGY_CLIENT_ID: opcional(z.string()),
+  PLUGGY_CLIENT_SECRET: opcional(z.string()),
+  PLUGGY_API_URL: z.string().default('https://api.pluggy.ai'),
+  // Bearer do POST /interno/pluggy/sincronizar (carga diária disparada pelo GitHub Actions)
+  PLUGGY_CRON_TOKEN: opcional(z.string().min(24, 'PLUGGY_CRON_TOKEN precisa de pelo menos 24 caracteres')),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -39,3 +48,5 @@ if (env.STORAGE_DRIVER === 's3' && !(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && en
   console.error('STORAGE_DRIVER=s3 exige S3_BUCKET, S3_ACCESS_KEY_ID e S3_SECRET_ACCESS_KEY');
   process.exit(1);
 }
+
+export const pluggyAtivo = !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET);
