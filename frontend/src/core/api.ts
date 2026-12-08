@@ -192,7 +192,7 @@ export type PluggyItem = {
   id: string; item_id: string; nome: string | null; status: string | null; consentimento_ate: string | null;
   ultimo_sync_em: string | null; ultimo_erro: string | null; contas: PluggyConta[];
 };
-export type PluggyStatus = { configurado: boolean; itens: PluggyItem[] };
+export type PluggyStatus = { configurado: boolean; avisos?: string[]; itens: PluggyItem[] };
 export type ResumoSync = {
   itens: number; contas: number; novas: number; importadas: number; conciliadas: number; pagamentos_fatura: number;
   ignoradas: number; erros: string[]; em_andamento?: boolean;
