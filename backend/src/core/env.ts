@@ -30,11 +30,12 @@ const schema = z.object({
   EMAIL_REMETENTE_NOME: z.string().default('Vida'),
   APP_URL: z.string().url().optional(),             // link "Abrir o Vida" nos e-mails (ex.: https://vida.vercel.app)
   // Meu Pluggy / Open Finance (opcional). Sem as duas chaves a integração fica desligada e finanças segue 100% manual.
+  // Validadas à parte (abaixo): valor errado aqui desliga só a integração, nunca derruba a API.
   PLUGGY_CLIENT_ID: opcional(z.string()),
   PLUGGY_CLIENT_SECRET: opcional(z.string()),
-  PLUGGY_API_URL: z.string().default('https://api.pluggy.ai'),
+  PLUGGY_API_URL: opcional(z.string()),
   // Bearer do POST /interno/pluggy/sincronizar (carga diária disparada pelo GitHub Actions)
-  PLUGGY_CRON_TOKEN: opcional(z.string().min(24, 'PLUGGY_CRON_TOKEN precisa de pelo menos 24 caracteres')),
+  PLUGGY_CRON_TOKEN: opcional(z.string()),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -49,4 +50,37 @@ if (env.STORAGE_DRIVER === 's3' && !(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && en
   process.exit(1);
 }
 
-export const pluggyAtivo = !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET);
+/**
+ * Confere as variáveis do Meu Pluggy sem derrubar a API: o que estiver errado desliga só a parte afetada
+ * e vira aviso (log na subida + tela Bancos conectados). Os avisos nunca trazem os valores.
+ */
+export function conferirPluggy(e: { PLUGGY_CLIENT_ID?: string; PLUGGY_CLIENT_SECRET?: string; PLUGGY_API_URL?: string; PLUGGY_CRON_TOKEN?: string }) {
+  const avisos: string[] = [];
+  const id = e.PLUGGY_CLIENT_ID?.trim(), secret = e.PLUGGY_CLIENT_SECRET?.trim();
+  let apiUrl = e.PLUGGY_API_URL?.trim().replace(/\/+$/, '') || 'https://api.pluggy.ai';
+  let ativo = !!(id && secret);
+  if (!!id !== !!secret) {
+    avisos.push(`Falta ${id ? 'PLUGGY_CLIENT_SECRET' : 'PLUGGY_CLIENT_ID'} no servidor: integração desligada.`);
+  }
+  if (!/^https?:\/\/[^\s/]+/.test(apiUrl)) {
+    avisos.push('PLUGGY_API_URL não é um endereço http(s) válido: integração desligada.');
+    apiUrl = 'https://api.pluggy.ai';
+    ativo = false;
+  }
+  let cron = e.PLUGGY_CRON_TOKEN?.trim() || undefined;
+  if (cron && cron.length < 24) {
+    avisos.push(`PLUGGY_CRON_TOKEN tem ${cron.length} caracteres (mínimo 24): a carga diária automática está desligada. A carga ao abrir o painel e o botão "Atualizar do banco" seguem funcionando.`);
+    cron = undefined;
+  }
+  if (ativo && !cron && !avisos.some((a) => a.startsWith('PLUGGY_CRON_TOKEN'))) {
+    avisos.push('PLUGGY_CRON_TOKEN não configurado: sem carga diária automática (a carga ao abrir o painel segue funcionando).');
+  }
+  return { ativo, apiUrl, cronToken: cron, avisos };
+}
+
+const pluggy = conferirPluggy(env);
+env.PLUGGY_API_URL = pluggy.apiUrl;
+env.PLUGGY_CRON_TOKEN = pluggy.cronToken;
+export const pluggyAtivo = pluggy.ativo;
+export const pluggyAvisos = pluggy.avisos;
+for (const a of pluggy.avisos) console.warn(`[pluggy] ${a}`);

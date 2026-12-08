@@ -97,6 +97,12 @@ const quando = (s: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { 
       </button>
     </header>
 
+    <div v-if="st?.avisos?.length" class="painel recheado avisos-config" role="status">
+      <b>Configuração do servidor</b>
+      <ul><li v-for="a in st.avisos" :key="a">{{ a }}</li></ul>
+      <p class="miudo suave">Corrija em Render → Environment e faça um novo deploy. O resto do Vida funciona normalmente.</p>
+    </div>
+
     <div v-if="st && !st.configurado" class="painel recheado">
       <h2>Integração desligada no servidor</h2>
       <p>Configure <code>PLUGGY_CLIENT_ID</code> e <code>PLUGGY_CLIENT_SECRET</code> na API (Render → Environment) e reinicie.
@@ -193,6 +199,8 @@ const quando = (s: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { 
 </template>
 
 <style scoped>
+.avisos-config { border-color: var(--previsto); background: var(--previsto-tint); display: grid; gap: 6px; }
+.avisos-config ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .passos { margin: 8px 0 16px; padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); }
 .adicionar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .adicionar .campo { flex: 1 1 260px; }

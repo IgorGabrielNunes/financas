@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, tx } from '../../../core/db.js';
 import { cid, exigirAdmin, uid } from '../../../core/auth.js';
-import { env } from '../../../core/env.js';
+import { env, pluggyAvisos } from '../../../core/env.js';
 import { badRequest, conflict, HttpError, notFound } from '../../../core/errors.js';
 import { hojeSP, somarDias } from '../../../core/datas.js';
 import { data, id, paramId, parse } from '../../../core/validacao.js';
@@ -41,6 +41,7 @@ export async function pluggyRoutes(app: FastifyInstance) {
         where pc.casa_id = $1 order by pc.tipo, pc.nome`, [casaId])).rows;
     return {
       configurado: pluggyDisponivel(),
+      avisos: pluggyAvisos,
       itens: itens.map((i) => ({ ...i, contas: contas.filter((c) => c.pluggy_item_id === i.id) })),
     };
   });
