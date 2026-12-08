@@ -232,6 +232,8 @@ Você continua lançando à mão; uma vez por dia o Vida busca as transações n
 
 - **Saldo**: conta ligada usa o saldo informado pelo banco + o que você lançou à mão depois da leitura. A Carteira mostra "pelos registros" quando o cálculo do Vida diverge.
 - **Revisar**: lançamento manual antigo que o banco não mostrou fica marcado no extrato (provável duplicidade ou conta errada).
+- **Atualizar do banco** (botão) faz a carga **completa**: busca tudo desde "importar desde" e reprocessa o que já foi visto. Pendentes que o banco confirmou entram, conferidas cujo lançamento foi apagado voltam na versão do banco, e o que veio do banco tem data/valor/descrição atualizados e a categoria refeita pelos **Identificadores**. As cargas automáticas (diária e ao abrir o painel) são incrementais.
+- **Identificadores** (Finanças → Identificadores): termo na descrição ou categoria do banco (Groceries, Pharmacy…) → categoria da casa. Valem na carga do banco, na importação de fatura e no formulário de lançamento.
 - Limites do Meu Pluggy: uso pessoal, até 5 conexões, consentimento de 12 meses (renove no app quando vencer). As conexões se atualizam sozinhas a cada 24 h.
 - Sem as variáveis `PLUGGY_*` a integração fica desligada e tudo funciona como antes.
 

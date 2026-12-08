@@ -9,6 +9,7 @@ import { metasRoutes } from './rotas/metas.js';
 import { extratoRoutes } from './rotas/extrato.js';
 import { pluggyRoutes } from './pluggy/rotas.js';
 import { relatoriosRoutes } from './rotas/relatorios.js';
+import { identificadoresRoutes } from './rotas/identificadores.js';
 
 /** Finanças: dados da CASA (todos os membros veem e editam). */
 export async function financas(app: FastifyInstance) {
@@ -22,4 +23,5 @@ export async function financas(app: FastifyInstance) {
   await app.register(extratoRoutes);
   await app.register(pluggyRoutes);
   await app.register(relatoriosRoutes);
+  await app.register(identificadoresRoutes);
 }

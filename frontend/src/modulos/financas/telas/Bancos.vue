@@ -114,6 +114,7 @@ const quando = (s: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { 
         <b>Última atualização:</b>
         {{ resumo.novas }} transações novas · {{ resumo.importadas }} viraram lançamentos · {{ resumo.conciliadas }} conferidas com o que você lançou ·
         {{ resumo.pagamentos_fatura }} pagamentos de fatura · {{ resumo.ignoradas }} ignoradas
+        <template v-if="resumo.completa"> · reprocessado tudo: {{ resumo.reprocessadas }} recuperadas, {{ resumo.atualizadas }} lançamentos atualizados</template>
         <ul v-if="resumo.erros.length" class="erros"><li v-for="e in resumo.erros" :key="e">{{ e }}</li></ul>
       </div>
 

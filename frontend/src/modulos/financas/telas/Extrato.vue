@@ -36,7 +36,14 @@ async function atualizarDoBanco() {
     const r = await api.post<ResumoSync>('/pluggy/sincronizar');
     if (r.em_andamento) avisar('Já existe uma atualização em andamento');
     else if (r.erros.length) avisar(r.erros[0], 'erro');
-    else avisar(r.novas ? `${r.importadas} novos, ${r.conciliadas} conferidos com o que você lançou` : 'Nada novo no banco');
+    else {
+      const partes = [
+        r.novas && `${r.importadas} novos, ${r.conciliadas} conferidos com o que você lançou`,
+        r.reprocessadas && `${r.reprocessadas} recuperados`,
+        r.atualizadas && `${r.atualizadas} atualizados`,
+      ].filter(Boolean);
+      avisar(partes.length ? `Reprocessado: ${partes.join(', ')}` : 'Tudo reprocessado, nada mudou');
+    }
     pluggy.value = await api.get<PluggyStatus>('/pluggy');
     avisarMudanca();
   } catch (e) {

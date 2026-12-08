@@ -195,7 +195,7 @@ export type PluggyItem = {
 export type PluggyStatus = { configurado: boolean; avisos?: string[]; itens: PluggyItem[] };
 export type ResumoSync = {
   itens: number; contas: number; novas: number; importadas: number; conciliadas: number; pagamentos_fatura: number;
-  ignoradas: number; erros: string[]; em_andamento?: boolean;
+  ignoradas: number; reprocessadas: number; atualizadas: number; completa: boolean; erros: string[]; em_andamento?: boolean;
 };
 export type PluggyTransacao = {
   id: string; transaction_id: string; data: string; descricao: string; valor_centavos: number; status_banco: string | null;
@@ -250,4 +250,14 @@ export type Relatorio = {
     previsto_restante_centavos: number; receitas_centavos: number; projecao_centavos: number; media_centavos: number;
     acima_da_media_pct: number | null;
   };
+};
+
+// ------------------------------------------------------------------ identificadores de categoria
+export type Identificador = {
+  id: string; termo: string; campo: 'descricao' | 'categoria_banco'; tipo: 'receita' | 'despesa';
+  categoria_id: string; categoria_nome: string; categoria_cor: string; created_at: string;
+};
+export type CategoriaBanco = {
+  categoria_banco: string; rotulo: string; tipo: 'receita' | 'despesa'; qtd: number; exemplo: string;
+  identificador_id: string | null; categoria_id: string | null; sugestao_categoria_id: string | null;
 };
