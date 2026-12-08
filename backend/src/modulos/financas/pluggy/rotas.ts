@@ -144,7 +144,9 @@ export async function pluggyRoutes(app: FastifyInstance) {
   /** Atualiza agora (lê o que o Meu Pluggy já sincronizou com o banco). */
   app.post('/pluggy/sincronizar', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
     if (!pluggyDisponivel()) throw new HttpError(503, 'Integração Pluggy não configurada no servidor');
-    return sincronizarCasa(cid(req));
+    // botão "Atualizar do banco": carga completa (rebusca tudo desde "importar desde" e reprocessa o que já existe)
+    const b = parse(z.object({ completa: z.boolean().default(true) }), req.body ?? {});
+    return sincronizarCasa(cid(req), { completa: b.completa });
   });
 
   /** Diário: o que veio do banco e o que o Vida fez com cada transação. */

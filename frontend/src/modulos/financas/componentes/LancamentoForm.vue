@@ -58,7 +58,29 @@ onMounted(async () => {
 watch(() => f.tipo, () => {
   if (!meios.value.includes(f.meio)) f.meio = meios.value[0];
   if (!categorias.value.some((c) => c.id === f.categoria_id)) f.categoria_id = null;
+  if (!catEscolhida.value) sugerirCategoria();
 });
+
+// Categoria automática pela descrição (identificadores da casa > histórico > palavras-chave).
+// Só preenche enquanto a pessoa não escolheu uma categoria na mão.
+const catEscolhida = ref(false);
+const sugestaoDe = ref<string | null>(null);
+let timerSug: ReturnType<typeof setTimeout> | undefined;
+function sugerirCategoria() {
+  clearTimeout(timerSug);
+  const desc = f.descricao.trim();
+  if (editando.value || catEscolhida.value || desc.length < 3) return;
+  timerSug = setTimeout(async () => {
+    try {
+      const r = await api.get<{ categoria_id: string | null; origem: string | null; termo: string | null }>(
+        `/identificadores/sugerir?descricao=${encodeURIComponent(desc)}&tipo=${f.tipo}`);
+      if (catEscolhida.value || f.descricao.trim() !== desc) return;
+      f.categoria_id = r.categoria_id;
+      sugestaoDe.value = !r.categoria_id ? null : r.termo ? `pelo identificador "${r.termo}"` : r.origem === 'historico' ? 'pelo histórico' : 'automática';
+    } catch { /* sugestão é opcional */ }
+  }, 350);
+}
+watch(() => f.descricao, sugerirCategoria);
 
 // Prévia "em qual fatura cai": debounce simples para não martelar a API a cada dígito
 let t: ReturnType<typeof setTimeout>;
@@ -213,10 +235,11 @@ function escolherPendentes(e: Event) {
       <div class="linha">
         <label class="campo">
           <span>Categoria</span>
-          <select v-model="f.categoria_id">
+          <select v-model="f.categoria_id" @change="catEscolhida = true; sugestaoDe = null">
             <option :value="null">Sem categoria</option>
             <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nome }}</option>
           </select>
+          <small v-if="sugestaoDe && f.categoria_id" class="miudo suave">Sugerida {{ sugestaoDe }}</small>
         </label>
         <label class="campo">
           <span>Data</span>

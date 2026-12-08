@@ -9,11 +9,20 @@
 //        valor real). Pagamento de fatura abate a fatura em aberto. Sem par → lançamento novo origem=pluggy.
 //      - cartão: compra (à vista ou parcelada) vira UMA compra no crédito com todas as parcelas, como no
 //        lançamento manual e na importação de fatura. Parcelas seguintes da mesma compra só são anotadas.
+//
+// Carga COMPLETA (botão "Atualizar do banco"): busca tudo desde "importar desde" e reprocessa o que já foi visto:
+//   - ignoradas são reavaliadas (ex.: estava pendente e o banco confirmou);
+//   - conferidas cujo lançamento do Vida foi apagado voltam como lançamento do banco;
+//   - o que veio do banco tem data/valor/descrição atualizados e a categoria refeita pelos identificadores
+//     (lançamento seu conferido pelo banco só ganha categoria se estiver sem).
+// A carga automática (diária e ao abrir o painel) segue incremental.
 import type { PoolClient } from 'pg';
 import { pool, tx } from '../../../core/db.js';
 import { hojeSP, somarDias } from '../../../core/datas.js';
 import { normalizar } from '../importacao/leitor.js';
 import { chaveDescricao, sugerirCategoria, type Categoria } from '../importacao/regras.js';
+import { categoriaPorIdentificador } from '../dominio/identificadores.js';
+import { carregarIdentificadores, type IdentificadorRow } from '../servicos/identificadores.js';
 import { criarLancamento } from '../servicos/lancamentos.js';
 import { classificar, palpiteCategoria, type TxPluggy } from './dominio.js';
 import { pluggy, PluggyError, type PluggyAccount } from './client.js';
@@ -22,10 +31,12 @@ const FOLGA_DIAS = 10;
 
 export type ResumoSync = {
   itens: number; contas: number; novas: number; importadas: number; conciliadas: number;
-  pagamentos_fatura: number; ignoradas: number; erros: string[];
+  pagamentos_fatura: number; ignoradas: number; reprocessadas: number; atualizadas: number; completa: boolean; erros: string[];
 };
-const resumoVazio = (): ResumoSync => ({ itens: 0, contas: 0, novas: 0, importadas: 0, conciliadas: 0, pagamentos_fatura: 0, ignoradas: 0, erros: [] });
-const CONTADORES = ['contas', 'novas', 'importadas', 'conciliadas', 'pagamentos_fatura', 'ignoradas'] as const;
+const resumoVazio = (completa = false): ResumoSync => ({
+  itens: 0, contas: 0, novas: 0, importadas: 0, conciliadas: 0, pagamentos_fatura: 0, ignoradas: 0, reprocessadas: 0, atualizadas: 0, completa, erros: [],
+});
+const CONTADORES = ['contas', 'novas', 'importadas', 'conciliadas', 'pagamentos_fatura', 'ignoradas', 'reprocessadas', 'atualizadas'] as const;
 
 const reais = (v: number | null | undefined) => (v == null ? null : Math.round(v * 100));
 type Db = PoolClient | typeof pool;
@@ -49,16 +60,17 @@ export async function atualizarContasDoItem(c: Db, casaId: string, itemRowId: st
 
 // ------------------------------------------------------------------ sincronização
 /** Sincroniza todos os itens da casa. Lock por casa: duas cargas simultâneas não duplicam nada. */
-export async function sincronizarCasa(casaId: string): Promise<ResumoSync & { em_andamento?: boolean }> {
+export async function sincronizarCasa(casaId: string, opts: { completa?: boolean } = {}): Promise<ResumoSync & { em_andamento?: boolean }> {
+  const completa = !!opts.completa;
   const lockClient = await pool.connect();
   try {
     const lk = await lockClient.query<{ ok: boolean }>('select pg_try_advisory_lock(727002, hashtext($1)) as ok', [casaId]);
-    if (!lk.rows[0].ok) return { ...resumoVazio(), em_andamento: true };
+    if (!lk.rows[0].ok) return { ...resumoVazio(completa), em_andamento: true };
     try {
       const itens = await pool.query<{ id: string; item_id: string }>('select id, item_id from pluggy_itens where casa_id = $1 order by created_at', [casaId]);
-      const total = resumoVazio();
+      const total = resumoVazio(completa);
       for (const it of itens.rows) {
-        const r = await sincronizarItem(casaId, it.id, it.item_id);
+        const r = await sincronizarItem(casaId, it.id, it.item_id, completa);
         total.itens++;
         for (const k of CONTADORES) total[k] += r[k];
         total.erros.push(...r.erros);
@@ -73,7 +85,7 @@ export async function sincronizarCasa(casaId: string): Promise<ResumoSync & { em
 }
 
 /** Contexto de categorias carregado uma vez por carga: categorias da casa e o que já foi usado por descrição. */
-type Contexto = { categorias: Categoria[]; historico: Record<'receita' | 'despesa', Map<string, string>> };
+type Contexto = { categorias: Categoria[]; historico: Record<'receita' | 'despesa', Map<string, string>>; identificadores: IdentificadorRow[] };
 
 async function carregarContexto(casaId: string): Promise<Contexto> {
   const categorias = (await pool.query<Categoria>('select id, nome, tipo from categorias where casa_id = $1', [casaId])).rows;
@@ -85,14 +97,17 @@ async function carregarContexto(casaId: string): Promise<Contexto> {
     const k = chaveDescricao(l.descricao);
     if (k && !historico[l.tipo].has(k)) historico[l.tipo].set(k, l.categoria_id);
   }
-  return { categorias, historico };
+  return { categorias, historico, identificadores: await carregarIdentificadores(pool, casaId) };
 }
 
 /**
+ * Primeiro os identificadores da casa (termo na descrição, depois a categoria que o banco mandou).
  * Despesa: mesma sugestão da importação de fatura (histórico da casa → categoria do banco → palavras-chave).
  * Receita: histórico da casa ou palpite pela categoria da Pluggy (ex.: Salary → Salário).
  */
 function categoriaPara(ctx: Contexto, t: TxPluggy, descricao: string, tipo: 'receita' | 'despesa'): string | null {
+  const porId = categoriaPorIdentificador(descricao, t.category, tipo, ctx.identificadores);
+  if (porId) return porId.categoria_id;
   const palpite = palpiteCategoria(t.category);
   if (tipo === 'despesa') return sugerirCategoria(descricao, palpite ?? t.category ?? null, ctx.historico.despesa, ctx.categorias);
   const doHistorico = ctx.historico.receita.get(chaveDescricao(descricao));
@@ -101,8 +116,8 @@ function categoriaPara(ctx: Contexto, t: TxPluggy, descricao: string, tipo: 'rec
   return ctx.categorias.find((c) => c.tipo === 'receita' && normalizar(c.nome) === normalizar(palpite))?.id ?? null;
 }
 
-async function sincronizarItem(casaId: string, itemRowId: string, itemId: string): Promise<ResumoSync> {
-  const res = resumoVazio();
+async function sincronizarItem(casaId: string, itemRowId: string, itemId: string, completa: boolean): Promise<ResumoSync> {
+  const res = resumoVazio(completa);
   const api = pluggy();
   try {
     const item = await api.getItem(itemId);
@@ -120,23 +135,34 @@ async function sincronizarItem(casaId: string, itemRowId: string, itemId: string
     const ctx = vinculadas.rowCount ? await carregarContexto(casaId) : null;
     for (const pc of vinculadas.rows) {
       res.contas++;
-      const de = pc.ultima_transacao ? somarDias(pc.ultima_transacao, -FOLGA_DIAS) : pc.importar_desde;
+      const de = !completa && pc.ultima_transacao ? somarDias(pc.ultima_transacao, -FOLGA_DIAS) : pc.importar_desde;
       // no cartão, parcelas futuras vêm com data à frente: olhamos um ciclo adiante
       const ate = pc.tipo === 'CREDIT' ? somarDias(hoje, 40) : hoje;
       const txs = await api.listTransactions(pc.account_id, de < pc.importar_desde ? pc.importar_desde : de, ate);
-      const vistos = new Set((await pool.query<{ transaction_id: string }>(
-        'select transaction_id from pluggy_transacoes where casa_id = $1 and transaction_id = any($2)',
+      const vistos = new Map((await pool.query<Registro>(
+        `select id, transaction_id, resultado, lancamento_id, fatura_id, investimento_movimento_id, meta_movimento_id
+           from pluggy_transacoes where casa_id = $1 and transaction_id = any($2)`,
         [casaId, txs.map((t) => t.id)],
-      )).rows.map((r) => r.transaction_id));
-      const novas = txs.filter((t) => !vistos.has(t.id)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-      res.novas += novas.length;
-      for (const t of novas) {
+      )).rows.map((r) => [r.transaction_id, r]));
+      const ordenadas = [...txs].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+      const contar = (r: Resultado) => {
+        if (r === 'importada') res.importadas++;
+        else if (r === 'conciliada') res.conciliadas++;
+        else if (r === 'pagamento_fatura') res.pagamentos_fatura++;
+        else res.ignoradas++;
+      };
+      for (const t of ordenadas) {
+        const visto = vistos.get(t.id);
+        if (visto && !completa) continue;
         try {
-          const r = await tx((c) => aplicarTransacao(c, casaId, pc, t, ctx!));
-          if (r === 'importada') res.importadas++;
-          else if (r === 'conciliada') res.conciliadas++;
-          else if (r === 'pagamento_fatura') res.pagamentos_fatura++;
-          else res.ignoradas++;
+          if (!visto) {
+            res.novas++;
+            contar(await tx((c) => aplicarTransacao(c, casaId, pc, t, ctx!)));
+          } else {
+            const r = await tx((c) => reprocessar(c, casaId, pc, t, visto, ctx!));
+            if (r === 'reaplicada') res.reprocessadas++;
+            else if (r === 'atualizada') res.atualizadas++;
+          }
         } catch (e) {
           res.erros.push(`${pc.nome}: ${t.description} (${t.date.slice(0, 10)}): ${(e as Error).message}`);
         }
@@ -157,6 +183,57 @@ async function sincronizarItem(casaId: string, itemRowId: string, itemId: string
 }
 
 type Resultado = 'importada' | 'conciliada' | 'pagamento_fatura' | 'ignorada';
+type Registro = {
+  id: string; transaction_id: string; resultado: Resultado; lancamento_id: string | null; fatura_id: string | null;
+  investimento_movimento_id: string | null; meta_movimento_id: string | null;
+};
+
+/**
+ * Carga completa: transação do banco que já tinha sido vista.
+ *   reaplicada  = estava ignorada, ou conferida com algo do Vida que foi apagado: processa de novo do zero;
+ *   atualizada  = lançamento ligado a ela mudou (data/valor/descrição do banco ou categoria pelos identificadores);
+ *   igual       = nada a fazer.
+ */
+async function reprocessar(c: PoolClient, casaId: string, pc: any, t: TxPluggy, v: Registro, ctx: Contexto): Promise<'reaplicada' | 'atualizada' | 'igual'> {
+  const orfa = v.resultado === 'conciliada' && !v.lancamento_id && !v.fatura_id && !v.investimento_movimento_id && !v.meta_movimento_id;
+  if (v.resultado === 'ignorada' || orfa) {
+    await c.query('delete from pluggy_transacoes where id = $1', [v.id]);
+    const r = await aplicarTransacao(c, casaId, pc, t, ctx);
+    return r === 'ignorada' && v.resultado === 'ignorada' ? 'igual' : 'reaplicada';
+  }
+  // o banco pode corrigir status/descrição: o registro guarda a versão mais recente
+  await c.query('update pluggy_transacoes set status_banco = $2, bruto = $3 where id = $1', [v.id, t.status ?? null, JSON.stringify(t)]);
+  if (!v.lancamento_id) return 'igual';
+
+  const l = (await c.query<{ id: string; origem: string; tipo: 'receita' | 'despesa'; meio: string; data: string; valor_centavos: string; descricao: string; categoria_id: string | null; parcelas_total: number }>(
+    `select id, origem, tipo, meio, data::text, valor_centavos, descricao, categoria_id, parcelas_total from lancamentos where id = $1 and casa_id = $2`,
+    [v.lancamento_id, casaId])).rows[0];
+  if (!l) return 'igual';
+  const cl = classificar(t, pc.tipo);
+  const descricao = cl.acao === 'movimento' || cl.acao === 'compra_credito' ? cl.descricao : (t.description || l.descricao);
+  const mud: Record<string, unknown> = {};
+
+  // categoria: no que veio do banco, o identificador manda; sem identificador, mantém a atual (pode ter sido
+  // ajustada à mão) ou sugere se estiver vazia. Lançamento seu conferido pelo banco: só preenche se vazio.
+  const porId = categoriaPorIdentificador(descricao, t.category, l.tipo, ctx.identificadores)?.categoria_id ?? null;
+  const cat = l.origem === 'pluggy'
+    ? porId ?? l.categoria_id ?? categoriaPara(ctx, t, descricao, l.tipo)
+    : l.categoria_id ?? porId ?? categoriaPara(ctx, t, descricao, l.tipo);
+  if (cat && cat !== l.categoria_id) mud.categoria_id = cat;
+
+  // dados do banco: só no que veio do banco e fora do cartão (compra parcelada tem parcelas já distribuídas)
+  if (l.origem === 'pluggy' && cl.acao === 'movimento' && l.meio !== 'credito') {
+    if (cl.data !== l.data) mud.data = cl.data;
+    if (cl.valorCentavos !== Number(l.valor_centavos)) mud.valor_centavos = cl.valorCentavos;
+    if (descricao && descricao !== l.descricao) mud.descricao = descricao.slice(0, 120);
+  }
+  const campos = Object.keys(mud);
+  if (!campos.length) return 'igual';
+  await c.query(
+    `update lancamentos set ${campos.map((k, i) => `${k} = $${i + 3}`).join(', ')} where id = $1 and casa_id = $2`,
+    [l.id, casaId, ...campos.map((k) => mud[k])]);
+  return 'atualizada';
+}
 type Vinculo = { motivo?: string | null; lancamento_id?: string | null; fatura_id?: string | null; investimento_movimento_id?: string | null; meta_movimento_id?: string | null };
 
 async function registrar(c: PoolClient, casaId: string, pc: { id: string }, t: TxPluggy, resultado: Resultado, v: Vinculo) {

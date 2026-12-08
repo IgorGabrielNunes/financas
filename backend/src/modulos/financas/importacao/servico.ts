@@ -6,6 +6,8 @@ import { tx } from '../../../core/db.js';
 import { bloquearSeFaturaPaga, criarLancamento } from '../servicos/lancamentos.js';
 import { lerArquivo, type Formato, type Parcela } from './leitor.js';
 import { chaveDescricao, cicloDaFatura, planejarLinha, resolverData, sugerirCategoria, type Plano } from './regras.js';
+import { categoriaPorIdentificador } from '../dominio/identificadores.js';
+import { carregarIdentificadores } from '../servicos/identificadores.js';
 import type { Mes } from '../../../core/datas.js';
 
 export type StatusItem = 'novo' | 'duplicado' | 'ignorado' | 'erro';
@@ -54,6 +56,7 @@ export async function previaImportacao(casaId: string, b: { cartao_id: string; v
     let leitura;
     try { leitura = lerArquivo(b.conteudo, b.nome); } catch (e) { throw badRequest((e as Error).message); }
 
+    const identificadores = await carregarIdentificadores(c, casaId);
     const [categorias, historico] = await Promise.all([
       c.query<{ id: string; nome: string; tipo: string }>('select id, nome, tipo from categorias where casa_id = $1', [casaId]).then((r) => r.rows),
       historicoCategorias(c, casaId),
@@ -72,7 +75,8 @@ export async function previaImportacao(casaId: string, b: { cartao_id: string; v
         return { ...base, data, status: 'ignorado', motivo: l.valor_centavos === 0 ? 'Valor zero' : 'Pagamento, estorno ou crédito (não é compra)' };
       }
       const plano = planejarLinha(cartao.regra, venc, data, l.valor_centavos, l.parcela);
-      const item: ItemPrevia = { ...base, data, plano, categoria_id: sugerirCategoria(l.descricao, l.categoria_texto, historico, categorias) };
+      const item: ItemPrevia = { ...base, data, plano, categoria_id: categoriaPorIdentificador(l.descricao, l.categoria_texto, 'despesa', identificadores)?.categoria_id
+        ?? sugerirCategoria(l.descricao, l.categoria_texto, historico, categorias) };
 
       // duplicado: compra parcelada já cadastrada (a parcela deste mês já existe) ou à vista igual (mesmo dia e valor)
       const dup = l.parcela

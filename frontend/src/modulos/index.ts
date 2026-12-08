@@ -7,6 +7,7 @@ export type Modulo = { id: string; nome: string; icone: string; base: string; it
 
 export const I = {
   relatorios: 'M5 20V10M10 20V4M15 20v-7M20 20v-4M3 20h18',
+  etiqueta: 'M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01',
   inicio: 'M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z',
   financas: 'M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM4 10h16M14 14.5h3',
   mes: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8.5 3v4M15.5 3v4',
@@ -46,6 +47,7 @@ export const MODULOS: Modulo[] = [
       { to: '/financas/fixos', r: 'Fixos do mês', icone: I.fixos },
       { to: '/financas/pessoas', r: 'Pessoas e salários', icone: I.pessoas },
       { to: '/financas/dividas', r: 'Dívidas', icone: I.dividas },
+      { to: '/financas/identificadores', r: 'Identificadores', icone: I.etiqueta },
       { to: '/financas/importar', r: 'Importar fatura', icone: I.lanc },
       { to: '/financas/bancos', r: 'Bancos conectados', icone: I.banco },
     ],
@@ -55,6 +57,7 @@ export const MODULOS: Modulo[] = [
       { path: '/financas/mes/:ano?/:mes?', component: F('Mes') },
       { path: '/financas/extrato', component: F('Extrato') },
       { path: '/financas/relatorios', component: F('Relatorios') },
+      { path: '/financas/identificadores', component: F('Identificadores') },
       { path: '/financas/lancamentos', redirect: '/financas/extrato' },
       { path: '/financas/bancos', component: F('Bancos') },
       { path: '/financas/cartoes', component: F('Cartoes') },
