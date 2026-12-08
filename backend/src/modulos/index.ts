@@ -1,6 +1,7 @@
 // Registro único dos módulos do Vida. Módulo novo = uma pasta + uma linha aqui.
 // Todos rodam atrás do hook `autenticar` (ver app.ts).
 import { conta } from './conta/rotas.js';
+import { admin } from './admin/rotas.js';
 import { financas } from './financas/index.js';
 import { tarefas } from './tarefas/rotas.js';
 import { notas } from './notas/rotas.js';
@@ -12,4 +13,4 @@ import { projetos } from './projetos/rotas.js';
 import { profissional } from './profissional/rotas.js';
 import { hoje } from './hoje.js';
 
-export const MODULOS = [conta, financas, tarefas, notas, estudos, saude, academia, projetos, profissional, avisos, hoje];
+export const MODULOS = [conta, admin, financas, tarefas, notas, estudos, saude, academia, projetos, profissional, avisos, hoje];

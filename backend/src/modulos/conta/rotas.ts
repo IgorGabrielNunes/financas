@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { podeUsarConsole } from '../admin/rotas.js';
 import { z } from 'zod';
 import { pool, tx } from '../../core/db.js';
 import { cid, conferirSenha, esquecerUsuario, exigirAdmin, hashSenha, uid } from '../../core/auth.js';
@@ -47,7 +48,7 @@ export async function conta(app: FastifyInstance) {
   app.get('/conta/eu', async (req) => {
     const u = (await pool.query(`${SELECT_USUARIO} where u.id = $1`, [uid(req)])).rows[0];
     const casa = (await pool.query('select id, nome from casas where id = $1', [cid(req)])).rows[0];
-    return { ...u, casa };
+    return { ...u, casa, console_sql: !!(await podeUsarConsole(uid(req))) };
   });
 
   app.put('/conta/senha', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {

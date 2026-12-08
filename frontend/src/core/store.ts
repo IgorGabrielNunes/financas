@@ -38,7 +38,7 @@ export function abrirLancamento(id: string | null = null, preset: Record<string,
 // Usuário logado (papel, perfil vinculado em Pessoas, casa)
 export type Eu = {
   id: string; nome: string; email: string; papel: 'admin' | 'membro'; pessoa_id: string | null; pessoa_nome: string | null;
-  trocar_senha: boolean; casa: { id: string; nome: string };
+  trocar_senha: boolean; casa: { id: string; nome: string }; console_sql?: boolean;
 };
 export const sessao = reactive<{ eu: Eu | null }>({ eu: null });
 export async function carregarEu() {

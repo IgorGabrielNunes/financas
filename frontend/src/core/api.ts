@@ -15,7 +15,7 @@ export function setToken(t: string | null) {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public dados?: Record<string, unknown>) { super(message); }
 }
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -34,7 +34,7 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   }
   if (!res.ok) {
     const j = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, j.erro ?? `Erro ${res.status}`);
+    throw new ApiError(res.status, j.erro ?? `Erro ${res.status}`, j);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
