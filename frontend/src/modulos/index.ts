@@ -6,6 +6,7 @@ export type ItemMenu = { to: string; r: string; icone: string };
 export type Modulo = { id: string; nome: string; icone: string; base: string; itens?: ItemMenu[]; rotas: RouteRecordRaw[]; descricao: string };
 
 export const I = {
+  relatorios: 'M5 20V10M10 20V4M15 20v-7M20 20v-4M3 20h18',
   inicio: 'M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z',
   financas: 'M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM4 10h16M14 14.5h3',
   mes: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8.5 3v4M15.5 3v4',
@@ -37,6 +38,7 @@ export const MODULOS: Modulo[] = [
       { to: '/financas/painel', r: 'Visão geral', icone: I.inicio },
       { to: '/financas/mes', r: 'Visão do mês', icone: I.mes },
       { to: '/financas/extrato', r: 'Extrato', icone: I.lanc },
+      { to: '/financas/relatorios', r: 'Relatórios', icone: I.relatorios },
       { to: '/financas/cartoes', r: 'Cartões', icone: I.cartoes },
       { to: '/financas/carteira', r: 'Carteira', icone: I.carteira },
       { to: '/financas/metas', r: 'Metas', icone: I.metas },
@@ -52,6 +54,7 @@ export const MODULOS: Modulo[] = [
       { path: '/financas/painel', component: F('Painel') },
       { path: '/financas/mes/:ano?/:mes?', component: F('Mes') },
       { path: '/financas/extrato', component: F('Extrato') },
+      { path: '/financas/relatorios', component: F('Relatorios') },
       { path: '/financas/lancamentos', redirect: '/financas/extrato' },
       { path: '/financas/bancos', component: F('Bancos') },
       { path: '/financas/cartoes', component: F('Cartoes') },

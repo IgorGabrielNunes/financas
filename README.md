@@ -235,6 +235,16 @@ Você continua lançando à mão; uma vez por dia o Vida busca as transações n
 - Limites do Meu Pluggy: uso pessoal, até 5 conexões, consentimento de 12 meses (renove no app quando vencer). As conexões se atualizam sozinhas a cada 24 h.
 - Sem as variáveis `PLUGGY_*` a integração fica desligada e tudo funciona como antes.
 
+## Relatórios (Finanças → Relatórios)
+
+Como as finanças estão indo nos últimos 3, 6 ou 12 meses fechados (o mês corrente fica fora das médias):
+- **Nota de saúde (0–100)** somando 6 indicadores: quanto sobra da renda (meta 20%), gastos essenciais (até 50%), reserva de emergência (6 meses de essenciais), parcelas de dívidas (até 15%), gasto do último mês contra a média e parcelas futuras no cartão.
+- **O que cortar ou melhorar**, por prioridade e com a economia estimada: juros/tarifas, categorias que subiram, estilo de vida acima de 30%, assinaturas e cobranças repetidas, delivery, gastos pequenos (< R$ 30), excesso de parcelas, dívidas, reserva e meta de guardar 20%.
+- **Mês a mês**, **regra 50/30/20**, **principais gastos** por categoria (média, último mês × média, % da renda), **onde mais gasta** (agrupa variações da descrição), **cobranças recorrentes** com custo anual e **maiores compras avulsas**.
+- Ritmo do **mês atual**: quanto já foi, o que está previsto e onde deve fechar.
+
+Gasto conta no mês em que pesou no caixa: à vista pela data, cartão pelas parcelas no mês da fatura. Pagamento de fatura, aplicações e metas não são gasto. Cada categoria de despesa é classificada como *essencial* ou *estilo de vida* pelo nome; dá para trocar na própria tela (`PATCH /categorias/:id`). A análise fica em `backend/src/modulos/financas/dominio/relatorio.ts` (testada).
+
 ## Metas e investimentos
 
 **Metas** (Finanças → Metas): viagem, cofrinho, reserva, compra… com o nome, ícone e cor que quiser, valor alvo e data opcional.

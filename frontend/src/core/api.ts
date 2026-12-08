@@ -58,7 +58,7 @@ export type Conta = {
   sincronizada?: boolean; saldo_banco_centavos?: number | null; saldo_banco_em?: string | null; saldo_calculado_centavos?: number;
   conta_banco_nome?: string | null;
 };
-export type Categoria = { id: string; nome: string; tipo: 'receita' | 'despesa'; cor: string };
+export type Categoria = { id: string; nome: string; tipo: 'receita' | 'despesa'; cor: string; natureza?: Natureza | null };
 export type Fatura = {
   id: string; cartao_id: string; cartao_nome: string; cartao_cor: string; competencia: string;
   data_fechamento: string; data_vencimento: string; total_centavos: number; valor_pago_centavos: number;
@@ -201,4 +201,53 @@ export type PluggyTransacao = {
   id: string; transaction_id: string; data: string; descricao: string; valor_centavos: number; status_banco: string | null;
   resultado: 'importada' | 'conciliada' | 'pagamento_fatura' | 'ignorada'; motivo: string | null;
   lancamento_id: string | null; fatura_id: string | null; conta_banco: string;
+};
+
+// ------------------------------------------------------------------ relatórios
+export type Natureza = 'essencial' | 'estilo_vida';
+export type StatusSaude = 'ok' | 'atencao' | 'critico';
+export type IndicadorSaude = {
+  chave: string; titulo: string; valor: number | null; unidade: '%' | 'meses' | 'R$';
+  meta: string; status: StatusSaude | null; pontos: number; max: number; explicacao: string;
+};
+export type SugestaoRelatorio = {
+  tipo: string; prioridade: 'alta' | 'media' | 'baixa'; titulo: string; detalhe: string;
+  economia_mensal_centavos: number; categoria_id?: string | null; itens?: { descricao: string; valor_centavos: number }[];
+};
+export type CategoriaRelatorio = {
+  categoria_id: string | null; nome: string; cor: string; natureza: Natureza | null; natureza_definida: Natureza | null;
+  total_centavos: number; media_mensal_centavos: number; pct_gastos: number | null; pct_receita: number | null;
+  ultimo_mes_centavos: number; media_anterior_centavos: number | null; variacao_pct: number | null;
+  qtd: number; ticket_medio_centavos: number; serie: number[];
+};
+export type Relatorio = {
+  periodo: { de: string | null; ate: string | null; meses: number };
+  saude: { nota: number | null; rotulo: string | null; indicadores: IndicadorSaude[] };
+  resumo: string[];
+  totais: {
+    receitas_centavos: number; gastos_centavos: number; receita_media_centavos: number; gasto_medio_centavos: number;
+    sobra_media_centavos: number; poupanca_pct: number | null; reserva_centavos: number; parcelas_futuras_centavos: number;
+  };
+  mensal: {
+    competencia: string; receitas_centavos: number; gastos_centavos: number; gastos_cartao_centavos: number;
+    essencial_centavos: number; estilo_vida_centavos: number; sem_classificacao_centavos: number;
+    saldo_centavos: number; poupanca_pct: number | null;
+  }[];
+  regra_50_30_20: {
+    essencial_media_centavos: number; estilo_vida_media_centavos: number; sem_classificacao_media_centavos: number;
+    poupanca_media_centavos: number; essencial_pct: number | null; estilo_vida_pct: number | null; poupanca_pct: number | null;
+  };
+  categorias: CategoriaRelatorio[];
+  estabelecimentos: { descricao: string; categoria_nome: string | null; categoria_cor: string | null; total_centavos: number; media_mensal_centavos: number; qtd: number; meses: number }[];
+  maiores_compras: { lancamento_id: string; data: string; descricao: string; categoria_nome: string | null; meio: string; valor_centavos: number; parcelas_total: number }[];
+  assinaturas: { descricao: string; categoria_nome: string | null; valor_mensal_centavos: number; custo_anual_centavos: number; meses: number; ultimo: string }[];
+  tarifas: { total_centavos: number; media_mensal_centavos: number };
+  gastos_pequenos: { qtd: number; total_centavos: number; media_mensal_centavos: number };
+  sugestoes: SugestaoRelatorio[];
+  economia_potencial_mensal_centavos: number;
+  mes_atual: {
+    competencia: string; dia: number; dias_no_mes: number; gasto_ate_agora_centavos: number; cartao_centavos: number;
+    previsto_restante_centavos: number; receitas_centavos: number; projecao_centavos: number; media_centavos: number;
+    acima_da_media_pct: number | null;
+  };
 };
