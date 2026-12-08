@@ -36,6 +36,8 @@ const schema = z.object({
   PLUGGY_API_URL: opcional(z.string()),
   // Bearer do POST /interno/pluggy/sincronizar (carga diária disparada pelo GitHub Actions)
   PLUGGY_CRON_TOKEN: opcional(z.string()),
+  // Console SQL (Conta → Console SQL): e-mails separados por vírgula. Vazio = console desligado para todos.
+  ADMIN_SQL_EMAILS: opcional(z.string()),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -84,3 +86,7 @@ env.PLUGGY_CRON_TOKEN = pluggy.cronToken;
 export const pluggyAtivo = pluggy.ativo;
 export const pluggyAvisos = pluggy.avisos;
 for (const a of pluggy.avisos) console.warn(`[pluggy] ${a}`);
+
+/** E-mails liberados no console SQL (minúsculos). Ser admin da casa não basta: precisa estar aqui. */
+export const emailsConsoleSql = () =>
+  new Set((process.env.ADMIN_SQL_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));

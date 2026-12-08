@@ -89,6 +89,7 @@ function sair() {
         </RouterLink>
         <RouterLink to="/conta/avisos" :class="['item', 'pequeno', { ativo: ativo('/conta/avisos') }]">Avisos no WhatsApp</RouterLink>
         <RouterLink v-if="sessao.eu?.papel === 'admin'" to="/conta/usuarios" :class="['item', 'pequeno', { ativo: ativo('/conta/usuarios') }]">Usuários da casa</RouterLink>
+        <RouterLink v-if="sessao.eu?.console_sql" to="/conta/sql" :class="['item', 'pequeno', { ativo: ativo('/conta/sql') }]">Console SQL</RouterLink>
         <button class="item pequeno" @click="sair">Sair</button>
       </div>
     </aside>

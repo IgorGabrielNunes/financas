@@ -237,6 +237,16 @@ Você continua lançando à mão; uma vez por dia o Vida busca as transações n
 - Limites do Meu Pluggy: uso pessoal, até 5 conexões, consentimento de 12 meses (renove no app quando vencer). As conexões se atualizam sozinhas a cada 24 h.
 - Sem as variáveis `PLUGGY_*` a integração fica desligada e tudo funciona como antes.
 
+## Console SQL (área restrita do admin)
+
+Tela **Console SQL** no menu (`/conta/sql`): cola um comando e roda direto no banco de produção.
+- **Quem vê:** só quem é *admin* da casa **e** tem o e-mail em `ADMIN_SQL_EMAILS` (Render → Environment; vários separados por vírgula). Para todos os outros, a rota responde 404 e o link nem aparece. Sem a variável, o console fica desligado.
+- **Leitura** (padrão): roda numa transação *read only* e desfaz no fim. Nada é gravado, nem se o comando tentar.
+- **Escrita**: primeiro **Simular** (roda de verdade e desfaz, mostrando quantas linhas mudariam). Depois é preciso digitar `EXECUTAR` para gravar. Se der erro no meio, nada fica pela metade.
+- O console controla a transação: linhas que são só `begin;`/`commit;` são ignoradas; `COMMIT`/`ROLLBACK`/`SAVEPOINT` no meio do texto são recusados.
+- Limites: 15 s por execução, 5 s esperando lock, 500 linhas exibidas por resultado, 20 execuções por minuto.
+- Tudo (inclusive o que foi recusado ou deu erro) fica em `admin_sql_log`, visível no "Ver histórico" da tela.
+
 ## Relatórios (Finanças → Relatórios)
 
 Como as finanças estão indo nos últimos 3, 6 ou 12 meses fechados (o mês corrente fica fora das médias):
